@@ -13,9 +13,10 @@ the actual upstream PyTorch routing and geodesic code at a pinned revision,
 plus malformed inputs. A separate CPU reference evaluates the preprocessed
 Mamba-3 MIMO recurrence with explicit angle, SSM, previous-key and previous-input
 states; its synthetic prefill, continuation and reset cases match pinned
-upstream PyTorch. The library does not load weights or implement the complete
-Mamba-3 layer, graph production, Runtime-managed recurrent state, Component
-Model exports, or inference; Olala is not yet runnable in Magnetar.
+upstream PyTorch. An experimental Component graph producer now compiles against
+the proposed 1.18 contract, but its graph has not yet been validated through the
+Runtime. It does not load weights or qualify end-to-end inference; Olala is not
+yet runnable in Magnetar.
 
 The library can also validate the checkpoint's no-RoPE differential attention
 settings and derive head grouping, score scale, window and the portable CPU
@@ -60,5 +61,12 @@ and differential tensor-product attention in
 [Magnetar #222](https://github.com/astorise/Magnetar/issues/222).
 
 A real implementation must identify a specific checkpoint and its license, integrate the relevant Magnetar component and runtime contracts, and validate outputs against an independent reference. See the [upstream model or project](https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B). Model weights are not included.
+
+The experimental producer currently covers prefill at position zero and
+single-token cached decode, including segmented execution by layers. It does
+not expose multi-token cached prefill through the current Component export
+contract. It also depends on Runtime support for the proposed 1.18 contract,
+last-axis L2 normalization and scalar addition; these dependencies and the
+full graph require integration tests before this work can be published.
 
 This repository contains a model component, not a hardware Provider. It is intended to be checked out by Magnetar at `components/olala`.
