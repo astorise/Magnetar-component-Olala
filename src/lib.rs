@@ -8,6 +8,7 @@ use std::error::Error;
 use std::fmt;
 
 pub mod attention_profile;
+pub mod block_profile;
 pub mod geodesic;
 pub mod mamba3;
 pub mod mamba3_profile;

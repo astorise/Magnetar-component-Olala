@@ -37,6 +37,14 @@ Safetensors header for all 29 Mamba-3 layers. It can reorder already-decoded
 f32 weights, including swapping the checkpoint's head/rank axes. It does
 not read tensor bytes, implement BF16 arithmetic or execute a hybrid model.
 
+For the byte-exact published configuration, the library can also describe
+each block's mixer and attention-gate projections, geodesic scale and bias,
+router, routed and shared expert weights, plus embedding and LM head layouts.
+Their checkpoint names, shapes and storage dtypes are checked against the
+verified Safetensors header. The plans describe expert packing and matrix
+transpositions but do not load, transform or allocate those tensors. They do
+not make the checkpoint runnable.
+
 ## Work required
 
 Mamba-3 recurrent state, hybrid attention, mixture-of-experts routing and

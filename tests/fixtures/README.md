@@ -19,6 +19,13 @@ mixer tensors of each of the 29 Mamba-3 layers in that same verified header.
 Regenerate it with `python tests/fixtures/generate_mamba3_header.py /path/to/header`.
 It contains no tensor values.
 
+`olala-block-header.json` contains names, shapes and storage dtypes for the
+other layer tensors and the embedding and LM head from the same header. It
+includes the 72 `prosres_scalar` buffers that the pinned upstream forward
+does not read. Regenerate it with
+`python tests/fixtures/generate_block_header.py /path/to/header`.
+It contains no tensor values.
+
 `olala-routing-reference.json` was generated with PyTorch 2.15.0 by invoking
 the actual `OlalaMoE.forward` implementation from
 [`modeling_olala.py`](https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/b40f8165ee2254c18601220e19842600c6d91794/modeling_olala.py)

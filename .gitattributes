@@ -1,0 +1,2 @@
+# The checkpoint profile validates this fixture's original bytes and digest.
+tests/fixtures/olala-mini.config.json text eol=lf
