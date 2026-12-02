@@ -28,6 +28,8 @@ pub struct AttentionProfile {
     /// The portable reference's largest unbatched query and history shapes.
     pub max_query_tokens: usize,
     pub max_history_tokens: usize,
+    /// Maximum absolute sequence length accepted by the checkpoint and CPU position encoding.
+    pub max_position_tokens: usize,
 }
 
 /// One checkpoint tensor and the shape expected by the portable operator.
@@ -78,6 +80,9 @@ impl AttentionWeightSpec {
 pub struct AttentionInvocationPlan {
     pub operator: &'static str,
     pub sequence_length: usize,
+    /// Absolute position of the first token, independent of retained history.
+    pub position_offset: usize,
+    /// Number of valid preceding rows supplied to the operator.
     pub past_length: usize,
     pub input_shapes: Vec<Vec<usize>>,
     pub output_shapes: Vec<Vec<usize>>,
@@ -236,6 +241,7 @@ impl AttentionProfile {
             window_left,
             max_query_tokens: (MAX_ELEMENTS / widest_query_row).min(max_history_tokens),
             max_history_tokens,
+            max_position_tokens: raw.max_position_embeddings.min(MAX_POSITIONS),
         })
     }
 
@@ -356,6 +362,7 @@ impl AttentionProfile {
         Ok(AttentionInvocationPlan {
             operator: "projected-differential-attention",
             sequence_length: tokens,
+            position_offset: past_length,
             past_length,
             input_shapes,
             output_shapes: vec![
@@ -373,5 +380,38 @@ impl AttentionProfile {
             window_left: self.window_left,
             round_bfloat16: true,
         })
+    }
+
+    /// Plan a finite-window invocation at an absolute document position.
+    ///
+    /// Inputs retain only `min(position_offset, window_left)` preceding K/V
+    /// rows. Outputs retain the final `min(position_offset + tokens,
+    /// window_left)` rows. An empty history uses one ignored row; previous
+    /// raw K/V remains separate and must be committed with the histories.
+    pub fn plan_windowed_sequence(
+        &self,
+        layer: usize,
+        tokens: usize,
+        position_offset: usize,
+    ) -> Result<AttentionInvocationPlan, ConfigError> {
+        let window = self
+            .window_left
+            .ok_or_else(|| ConfigError("windowed attention needs a finite window".into()))?;
+        let end = position_offset
+            .checked_add(tokens)
+            .filter(|&end| tokens > 0 && end <= self.max_position_tokens && end <= MAX_POSITIONS)
+            .ok_or_else(|| {
+                ConfigError("attention position exceeds the supported profile".into())
+            })?;
+        let retained = position_offset.min(window);
+        // The CPU operator materializes the preceding rows and this chunk
+        // together before truncating, so the existing tensor bounds still apply.
+        let mut plan = self.plan_sequence(layer, tokens, retained)?;
+        plan.operator = "windowed-projected-differential-attention";
+        plan.position_offset = position_offset;
+        let output_rows = end.min(window).max(1);
+        plan.output_shapes[3][0] = output_rows;
+        plan.output_shapes[4][0] = output_rows;
+        Ok(plan)
     }
 }

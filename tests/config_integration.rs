@@ -106,6 +106,7 @@ fn published_attention_profile_preserves_geometry_and_numeric_limits() {
     assert_eq!(profile.window_left, Some(32768));
     assert_eq!(profile.max_query_tokens, 67_108_864 / (48 * 128));
     assert_eq!(profile.max_history_tokens, 67_108_864 / (12 * 128));
+    assert_eq!(profile.max_position_tokens, 100_000);
 }
 
 #[test]
@@ -213,6 +214,7 @@ fn attention_invocation_plans_prefill_decode_and_validates_limits() {
     .unwrap();
     let first = profile.plan_sequence(4, 3, 0).unwrap();
     assert_eq!(first.operator, "projected-differential-attention");
+    assert_eq!(first.position_offset, 0);
     assert_eq!(first.input_shapes.len(), 17);
     assert_eq!(first.output_shapes.len(), 5);
     assert_eq!(first.input_shapes[0], vec![3, 1536]);
@@ -224,6 +226,7 @@ fn attention_invocation_plans_prefill_decode_and_validates_limits() {
     assert_eq!(first.output_shapes[3], vec![3, 12, 128]);
     assert!(first.round_bfloat16);
     let next = profile.plan_sequence(4, 1, 3).unwrap();
+    assert_eq!(next.position_offset, 3);
     assert_eq!(next.input_shapes[3], vec![3, 12, 128]);
     assert_eq!(next.output_shapes[3], vec![4, 12, 128]);
     assert_eq!(next.score_scale, 1.0 / 128.0);
@@ -244,4 +247,62 @@ fn attention_invocation_plans_prefill_decode_and_validates_limits() {
     let mut invalid = profile;
     invalid.query_heads = 1;
     assert!(invalid.plan_sequence(4, 1, 0).is_err());
+}
+
+#[test]
+fn windowed_attention_plans_absolute_positions_and_bounded_histories() {
+    let profile = AttentionProfile::from_huggingface_config(include_bytes!(
+        "fixtures/olala-mini.config.json"
+    ))
+    .unwrap();
+    let first = profile.plan_windowed_sequence(4, 3, 0).unwrap();
+    assert_eq!(first.operator, "windowed-projected-differential-attention");
+    assert_eq!((first.position_offset, first.past_length), (0, 0));
+    assert_eq!(first.input_shapes[3], vec![1, 12, 128]);
+    assert_eq!(first.input_shapes[4], vec![1, 12, 128]);
+    assert_eq!(first.output_shapes[3], vec![3, 12, 128]);
+    assert_eq!(first.output_shapes[4], vec![3, 12, 128]);
+
+    let crossing = profile.plan_windowed_sequence(4, 3, 32_767).unwrap();
+    assert_eq!(
+        (crossing.position_offset, crossing.past_length),
+        (32_767, 32_767)
+    );
+    assert_eq!(crossing.input_shapes[3], vec![32_767, 12, 128]);
+    assert_eq!(crossing.output_shapes[3], vec![32_768, 12, 128]);
+    let saturated = profile.plan_windowed_sequence(4, 1, 99_999).unwrap();
+    assert_eq!(
+        (saturated.position_offset, saturated.past_length),
+        (99_999, 32_768)
+    );
+    assert_eq!(saturated.input_shapes[3], vec![32_768, 12, 128]);
+    assert_eq!(saturated.output_shapes[3], vec![32_768, 12, 128]);
+    assert_eq!(saturated.output_shapes[1], vec![12, 128]);
+    assert_eq!(saturated.output_shapes[2], vec![12, 128]);
+    assert!(profile.plan_sequence(4, 1, 99_999).is_err());
+    assert!(profile.plan_windowed_sequence(4, 1, 100_000).is_err());
+    assert!(profile.plan_windowed_sequence(4, 2, 99_999).is_err());
+    assert!(profile.plan_windowed_sequence(4, 1, usize::MAX).is_err());
+    assert!(profile.plan_windowed_sequence(4, 0, 0).is_err());
+    assert!(profile.plan_windowed_sequence(0, 1, 0).is_err());
+    // The operator still materializes retained rows plus the current chunk.
+    assert!(profile.plan_windowed_sequence(4, 10_923, 32_768).is_err());
+    let mut oversized_window = profile.clone();
+    oversized_window.window_left = Some(profile.max_history_tokens);
+    assert!(
+        oversized_window
+            .plan_windowed_sequence(4, 1, profile.max_history_tokens)
+            .is_err()
+    );
+
+    let mut no_window = profile.clone();
+    no_window.window_left = None;
+    assert!(no_window.plan_windowed_sequence(4, 1, 0).is_err());
+    let mut zero_window = profile;
+    zero_window.window_left = Some(0);
+    let zero = zero_window.plan_windowed_sequence(4, 2, 5).unwrap();
+    assert_eq!((zero.position_offset, zero.past_length), (5, 0));
+    assert_eq!(zero.input_shapes[3], vec![1, 12, 128]);
+    assert_eq!(zero.output_shapes[3], vec![1, 12, 128]);
+    assert_eq!(zero.output_shapes[4], vec![1, 12, 128]);
 }
