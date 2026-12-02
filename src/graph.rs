@@ -446,7 +446,9 @@ fn graph(phase: GraphPhase, tokens: u64, position: u64, start: u32, end: u32) ->
             .checked_add(tokens)
             .is_some_and(|end| end <= hybrid.max_positions)
     );
-    let wrap = matches!(phase, GraphPhase::Prefill);
+    // Upstream wraps the first full prefill's angle, while cached steps keep
+    // the accumulated angle. A later multi-token pass continues those steps.
+    let wrap = matches!(phase, GraphPhase::Prefill) && position == 0;
     begin_graph(phase, tokens, position);
     let mut hidden = if start == 0 {
         let ids = declare_input("token_ids", &shape(vec![tokens]));
@@ -596,6 +598,29 @@ impl Guest for Component {
         graph(
             GraphPhase::Decode,
             1,
+            cached_token_count,
+            start_layer,
+            end_layer,
+        )
+    }
+    fn build_prefill_graph_with_history(sequence_length: u64, cached_token_count: u64) -> String {
+        graph(
+            GraphPhase::Prefill,
+            sequence_length,
+            cached_token_count,
+            0,
+            model_config::model_config().num_hidden_layers,
+        )
+    }
+    fn build_prefill_graph_segment_with_history(
+        sequence_length: u64,
+        cached_token_count: u64,
+        start_layer: u32,
+        end_layer: u32,
+    ) -> String {
+        graph(
+            GraphPhase::Prefill,
+            sequence_length,
             cached_token_count,
             start_layer,
             end_layer,

@@ -1,4 +1,4 @@
-package magnetar:model-component-graph@1.18.0;
+package magnetar:model-component-graph@1.19.0;
 
 /// Runtime-owned graph-builder Capability (`model-component-graph-contract`):
 /// a Model Component calls these operations to incrementally describe an
@@ -792,4 +792,27 @@ world model-component-graph-producer {
   /// `build-decode-graph-segment(cached-token-count, 0,
   /// num-hidden-layers)`.
   export build-decode-graph-segment: func(cached-token-count: u64, start-layer: u32, end-layer: u32) -> string;
+
+  /// Builds a prefill graph for `sequence-length` real tokens after exactly
+  /// `cached-token-count` previously committed tokens. The count is the
+  /// absolute first position, even when a finite-window cache retains fewer
+  /// history rows. The graph reads the preceding committed recurrent and KV
+  /// state through their separately declared resources and produces successor
+  /// state at the end of this pass. A zero count has the same semantics as
+  /// `build-prefill-graph(sequence-length)` on a fresh session.
+  ///
+  /// `sequence-length` must be positive, the position plus length must not
+  /// overflow or exceed the active configuration's context limit, and the
+  /// Runtime must reject an incompatible or missing committed history. No
+  /// synthetic padding may advance recurrent state. Invoking a later pass
+  /// after a failed pass uses the last committed boundary, not partial output.
+  /// Added in 1.19.0; earlier Components need not export this function.
+  export build-prefill-graph-with-history: func(sequence-length: u64, cached-token-count: u64) -> string;
+
+  /// The layer-segment counterpart of `build-prefill-graph-with-history`,
+  /// with the same `[start-layer, end-layer)` boundaries and input/output
+  /// semantics as `build-prefill-graph-segment`. Every segment of one pass
+  /// uses the same sequence length and absolute committed-token boundary.
+  /// A whole-stack segment is equivalent to the whole-graph export above.
+  export build-prefill-graph-segment-with-history: func(sequence-length: u64, cached-token-count: u64, start-layer: u32, end-layer: u32) -> string;
 }
