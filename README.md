@@ -13,10 +13,13 @@ the actual upstream PyTorch routing and geodesic code at a pinned revision,
 plus malformed inputs. A separate CPU reference evaluates the preprocessed
 Mamba-3 MIMO recurrence with explicit angle, SSM, previous-key and previous-input
 states; its synthetic prefill, continuation and reset cases match pinned
-upstream PyTorch. An experimental Component graph producer now compiles against
-the proposed 1.18 contract, but its graph has not yet been validated through the
-Runtime. It does not load weights or qualify end-to-end inference; Olala is not
-yet runnable in Magnetar.
+upstream PyTorch. An experimental Component graph producer compiles against the
+proposed 1.18 contract. In a temporary integration branch containing its pending
+Runtime dependencies, a synthetic two-block graph ran through Wasmtime and the
+reference CPU Provider: full prefill, a prefix with four cached decode steps,
+and the Mamba, token-shift and bounded attention states matched independent
+upstream PyTorch. It does not load checkpoint weights or qualify real model
+inference; Olala is not yet runnable in Magnetar.
 
 The library can also validate the checkpoint's no-RoPE differential attention
 settings and derive head grouping, score scale, window and the portable CPU
@@ -66,7 +69,8 @@ The experimental producer currently covers prefill at position zero and
 single-token cached decode, including segmented execution by layers. It does
 not expose multi-token cached prefill through the current Component export
 contract. It also depends on Runtime support for the proposed 1.18 contract,
-last-axis L2 normalization and scalar addition; these dependencies and the
-full graph require integration tests before this work can be published.
+last-axis L2 normalization and scalar addition. Those changes and the contract
+must be integrated before publishing this experimental producer. The synthetic
+graph test does not qualify checkpoint loading, BF16 execution or GPU support.
 
 This repository contains a model component, not a hardware Provider. It is intended to be checked out by Magnetar at `components/olala`.
