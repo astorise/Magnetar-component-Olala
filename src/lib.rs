@@ -10,6 +10,7 @@ use std::fmt;
 pub mod attention_profile;
 pub mod block_profile;
 pub mod geodesic;
+#[cfg(target_arch = "wasm32")]
 mod graph;
 pub mod mamba3;
 pub mod mamba3_profile;
