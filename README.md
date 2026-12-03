@@ -13,9 +13,12 @@ the actual upstream PyTorch routing and geodesic code at a pinned revision,
 plus malformed inputs. A separate CPU reference evaluates the preprocessed
 Mamba-3 MIMO recurrence with explicit angle, SSM, previous-key and previous-input
 states; its synthetic prefill, continuation and reset cases match pinned
-upstream PyTorch. The library does not load weights or implement the complete
-Mamba-3 layer, graph production, Runtime-managed recurrent state, Component
-Model exports, or inference; Olala is not yet runnable in Magnetar.
+upstream PyTorch. An experimental Component graph producer compiles against the
+released 1.18 contract. In a Magnetar integration branch, a synthetic two-block
+graph ran through Wasmtime and the reference CPU Provider: full prefill, a prefix
+with four cached decode steps, and the Mamba, token-shift and bounded attention
+states matched independent upstream PyTorch. It does not load checkpoint
+weights or qualify real model inference; Olala is not yet runnable in Magnetar.
 
 The library can also validate the checkpoint's no-RoPE differential attention
 settings and derive head grouping, score scale, window and the portable CPU
@@ -60,5 +63,12 @@ and differential tensor-product attention in
 [Magnetar #222](https://github.com/astorise/Magnetar/issues/222).
 
 A real implementation must identify a specific checkpoint and its license, integrate the relevant Magnetar component and runtime contracts, and validate outputs against an independent reference. See the [upstream model or project](https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B). Model weights are not included.
+
+The experimental producer builds graphs for prefill at position zero and
+single-token cached decode, and can build layer segments. It does not expose
+multi-token cached prefill. Running it in Magnetar requires Runtime support for
+the 1.18 contract ([Magnetar #286](https://github.com/astorise/Magnetar/pull/286)),
+last-axis L2 normalization and scalar addition. The synthetic graph test does not
+qualify segmented execution, checkpoint loading, BF16 execution or GPU support.
 
 This repository contains a model component, not a hardware Provider. It is intended to be checked out by Magnetar at `components/olala`.

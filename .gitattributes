@@ -1,2 +1,3 @@
-# The checkpoint profile validates this fixture's original bytes and digest.
-tests/fixtures/olala-mini.config.json text eol=lf
+wit/*.wit text eol=lf
+# Preserve the byte-exact pinned upstream configuration used by hash checks.
+tests/fixtures/olala-mini.config.json -text

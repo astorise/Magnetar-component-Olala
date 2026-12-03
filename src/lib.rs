@@ -1,7 +1,7 @@
 //! Initial Olala model component support for Magnetar.
 //!
-//! Reads the checkpoint's ordered layer layout. Graph production, recurrent
-//! execution and inference are not implemented yet.
+//! Reads the checkpoint's ordered layer layout and contains an experimental
+//! graph producer. Whole-model execution and inference are not qualified yet.
 
 use serde::Deserialize;
 use std::error::Error;
@@ -10,6 +10,7 @@ use std::fmt;
 pub mod attention_profile;
 pub mod block_profile;
 pub mod geodesic;
+mod graph;
 pub mod mamba3;
 pub mod mamba3_profile;
 pub mod routing;
