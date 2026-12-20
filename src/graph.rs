@@ -1,19 +1,18 @@
 //! Experimental f32 graph for an explicit geodesic Mamba-3/TPA profile.
 //! Checkpoint ingestion and whole-model numerical qualification remain open.
 
-wit_bindgen::generate!({
-    path: "wit/model-component-graph.wit",
-    world: "model-component-graph-producer",
-});
-
-use magnetar::model_component_graph::graph_builder::{
-    Attribute, AttributeValue, GraphPhase, KvCacheRole, TensorShape, add_node, add_node_outputs,
-    begin_graph, declare_input, finish_graph, kv_resource, recurrent_input, recurrent_output,
-    recurrent_resource, weight_edge, windowed_kv_history_input, windowed_kv_history_output,
-};
-use magnetar::model_component_graph::model_config::{
-    self, ArchitectureConfig, ExpertNormalizationMode, ExpertRoutingConfig, ExpertScoring,
-    GateActivation, GeodesicHybridConfig, GeodesicHybridMixer, MoeConfig,
+use magnetar_component_api::v1_19::{
+    Guest, export,
+    magnetar::model_component_graph::graph_builder::{
+        Attribute, AttributeValue, GraphPhase, KvCacheRole, TensorShape, add_node,
+        add_node_outputs, begin_graph, declare_input, finish_graph, kv_resource, recurrent_input,
+        recurrent_output, recurrent_resource, weight_edge, windowed_kv_history_input,
+        windowed_kv_history_output,
+    },
+    magnetar::model_component_graph::model_config::{
+        self, ArchitectureConfig, ExpertNormalizationMode, ExpertRoutingConfig, ExpertScoring,
+        GateActivation, GeodesicHybridConfig, GeodesicHybridMixer, MoeConfig,
+    },
 };
 
 fn shape(dimensions: Vec<u64>) -> TensorShape {
